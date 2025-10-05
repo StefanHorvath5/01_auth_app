@@ -70,18 +70,17 @@ export class AuthController {
         maxAge: 7 * 24 * 60 * 60 * 1000,
       });
       const frontend = process.env.FRONTEND_ORIGIN || 'http://localhost:3000';
-      const redirectUrl = `${frontend}/auth/callback?accessToken=${encodeURIComponent(
-        tokens.accessToken,
-      )}&id=${encodeURIComponent(user.id)}&email=${encodeURIComponent(
-        user.email,
-      )}&role=${encodeURIComponent(user.role)}`;
+      const redirectUrl = `${frontend}/auth/callback?ok=1&id=${encodeURIComponent(
+        user.id,
+      )}`;
       return res.redirect(redirectUrl);
     } catch (err) {
+      const frontend = process.env.FRONTEND_ORIGIN || 'http://localhost:3000';
+      const msg = encodeURIComponent(
+        (err?.message ?? 'google_auth_failed') as string,
+      );
       console.log(err?.message);
-      return {
-        success: false,
-        message: 'Unable to log in using google auth.',
-      };
+      return res.redirect(`${frontend}/auth/callback?ok=0&error=${msg}`);
     }
   }
 

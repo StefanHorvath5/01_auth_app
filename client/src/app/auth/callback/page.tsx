@@ -2,6 +2,10 @@
 import { useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useAuth } from "../../lib/AuthProvider";
+import {
+  refresh as apiRefresh,
+  getProfile as apiGetProfile,
+} from "../../lib/api";
 
 export default function AuthCallbackPage() {
   const search = useSearchParams();
@@ -11,18 +15,36 @@ export default function AuthCallbackPage() {
 
   useEffect(() => {
     if (!qs) return;
-    const accessToken = search.get("accessToken");
-    const id = search.get("id");
-    const email = search.get("email");
-    const role = search.get("role");
+    const ok = search.get("ok");
 
-    if (accessToken) {
-      setAccessToken(accessToken);
-      if (id && email && role) setUser({ id, email, role });
+    if (ok === "0") {
+      router.replace(`/login`);
+      return;
+    }
 
-      if (typeof window !== "undefined" && window.location.pathname !== "/profile") {
-        router.replace("/profile");
-      }
+    if (ok === "1") {
+      (async () => {
+        try {
+          const data = await apiRefresh(setAccessToken);
+          if (data?.accessToken) {
+            const profile = await apiGetProfile(
+              data.accessToken,
+              setAccessToken
+            );
+            if (profile) setUser(profile);
+            if (
+              typeof window !== "undefined" &&
+              window.location.pathname !== "/profile"
+            ) {
+              router.replace("/profile");
+            }
+            return;
+          }
+          router.replace("/login");
+        } catch {
+          router.replace("/login");
+        }
+      })();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qs]);
