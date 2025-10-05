@@ -10,6 +10,8 @@ import { UsersService } from 'src/users/users.service';
 import { RegisterDto } from 'src/users/dto/register.dto';
 import { LoginDto } from 'src/users/dto/login.dto';
 import { MailService } from 'src/utils/mail.service';
+import { GoogleUser } from './google/google.strategy';
+import { User } from 'src/users/entities/user.entity';
 
 export interface UserResponse {
   id: string;
@@ -99,6 +101,30 @@ export class AuthService {
   async login(dto: LoginDto): Promise<AuthResponse> {
     const user = await this.validateUser(dto.email, dto.password);
     if (!user) throw new UnauthorizedException('Invalid credentials');
+    const tokens = await this.getTokens(user);
+    const hashedRt = await bcrypt.hash(tokens.refreshToken, 12);
+    await this.usersService.setRefreshTokenHash(user.id, hashedRt);
+    return { user, tokens };
+  }
+
+  async oAuthLogin(userGoogle: GoogleUser) {
+    if (!userGoogle) {
+      throw new Error('User not found!!!');
+    }
+    let user : User | null = null;
+    try {
+      user = await this.usersService.findOneByEmail(userGoogle.email);
+    } catch (ex) {
+      user = null;
+    }
+    if (!user) {
+      const userDto = new RegisterDto();
+      userDto.email = userGoogle.email;
+      userDto.password = Math.random().toString(36);
+
+      user = await this.usersService.create(userDto);
+    }
+
     const tokens = await this.getTokens(user);
     const hashedRt = await bcrypt.hash(tokens.refreshToken, 12);
     await this.usersService.setRefreshTokenHash(user.id, hashedRt);

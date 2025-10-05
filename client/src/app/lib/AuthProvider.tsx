@@ -20,10 +20,12 @@ type AuthContextType = {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
   accessToken: string | null;
   setAccessToken: (token: string | null) => void;
+  setUser: (u: User | null) => void;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -31,9 +33,19 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [accessToken, setAccessToken] = useState<string | null>(
+  const [accessToken, _setAccessToken] = useState<string | null>(
     typeof window !== "undefined" ? localStorage.getItem(TOKEN_KEY) : null
   );
+
+  const setAccessToken = React.useCallback((token: string | null) => {
+    // avoid updating if value is unchanged to prevent effect loops
+    if (token === accessToken) return;
+    if (typeof window !== "undefined") {
+      if (token) localStorage.setItem(TOKEN_KEY, token);
+      else localStorage.removeItem(TOKEN_KEY);
+    }
+    _setAccessToken(token);
+  }, [accessToken]);
 
   useEffect(() => {
     if (!accessToken) {
@@ -46,13 +58,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then(setUser)
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
-  }, [accessToken]);
+  }, [accessToken, setAccessToken]);
 
   const login = async (email: string, password: string) => {
     setLoading(true);
     const result = await apiLogin({ email, password }, setAccessToken);
     setUser(result.user);
     setLoading(false);
+  };
+
+  const loginGoogle = async () => {
+    window.location.href = process.env.NEXT_PUBLIC_API_URL
+      ? `${process.env.NEXT_PUBLIC_API_URL}/api/auth/google`
+      : "http://localhost:3001/api/auth/google";
   };
 
   const register = async (email: string, password: string) => {
@@ -65,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     await apiLogout(accessToken, setAccessToken);
     setUser(null);
+    setAccessToken(null);
   };
 
   return (
@@ -73,10 +92,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         loading,
         login,
+        loginGoogle,
         logout,
         register,
         accessToken,
         setAccessToken,
+        setUser,
       }}
     >
       {children}

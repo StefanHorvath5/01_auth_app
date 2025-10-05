@@ -11,13 +11,24 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, loginGoogle } = useAuth();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     try {
       await login(email, password);
+      router.push("/profile");
+    } catch (err: any) {
+      setError(err.message);
+    }
+  }
+
+  async function handleGoogleAuth(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    try {
+      await loginGoogle();
       router.push("/profile");
     } catch (err: any) {
       setError(err.message);
@@ -49,6 +60,12 @@ export default function LoginPage() {
         className="bg-blue-600 text-white px-4 py-2 rounded w-full"
       >
         Login
+      </button>
+      <button
+        onClick={(e) => handleGoogleAuth(e)}
+        className="bg-white-600 text-blue outline-blue px-4 py-2 rounded w-full"
+      >
+        Continue with google
       </button>
       <div className="mt-2 text-center">
         <Link href="/forgot" className="text-blue-600 hover:underline text-sm">

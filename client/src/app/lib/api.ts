@@ -23,7 +23,6 @@ export async function fetchWithAuth(
       if (refreshRes.ok) {
         const { accessToken: newToken } = await refreshRes.json();
         setAccessToken(newToken);
-        localStorage.setItem("accessToken", newToken);
         // Retry original request once
         return fetchWithAuth(input, init, newToken, setAccessToken, false);
       }
@@ -48,6 +47,24 @@ export async function login(
   localStorage.setItem("accessToken", result.accessToken);
   return result;
 }
+
+// export async function loginGoogle(
+//   setAccessToken: (token: string | null) => void
+// ) {
+//   const res = await fetch(
+//     `${process.env.NEXT_PUBLIC_API_URL}/api/auth/google/callback`,
+//     {
+//       method: "GET",
+//       headers: { "Content-Type": "application/json" },
+//       credentials: "include",
+//     }
+//   );
+//   if (!res.ok) throw new Error((await res.json()).message || "Login failed");
+//   const result = await res.json();
+//   setAccessToken(result.accessToken);
+//   localStorage.setItem("accessToken", result.accessToken);
+//   return result;
+// }
 
 export async function register(
   data: { email: string; password: string },

@@ -15,6 +15,8 @@ import { LoginDto } from 'src/users/dto/login.dto';
 import { RegisterDto } from 'src/users/dto/register.dto';
 import { JwtService } from '@nestjs/jwt/dist/jwt.service';
 import { JwtAuthGuard } from './jwt/jwt.guard';
+import { GoogleGuard } from './google/google.guard';
+import { GoogleUser } from './google/google.strategy';
 
 @Controller('api/auth')
 export class AuthController {
@@ -29,17 +31,64 @@ export class AuthController {
     @Body() body: LoginDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { user, tokens } = await this.authService.login(body);
-    res.cookie('refreshToken', tokens.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
-    return {
-      accessToken: tokens.accessToken,
-      user: { id: user.id, email: user.email, role: user.role },
-    };
+    try {
+      const { user, tokens } = await this.authService.login(body);
+      res.cookie('refreshToken', tokens.refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      });
+      return {
+        success: true,
+        accessToken: tokens.accessToken,
+        user: { id: user.id, email: user.email, role: user.role },
+      };
+    } catch (err) {
+      console.log(err?.message);
+      return {
+        success: false,
+        message: 'Unable to log in',
+      };
+    }
+  }
+
+  @Get('google/callback')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(GoogleGuard)
+  async googleAuthCallback(@Req() req: Request, @Res() res: Response) {
+    try {
+      console.log('google req ', req);
+      console.log('google requser: ', req.user);
+      const { user, tokens } = await this.authService.oAuthLogin(
+        req.user as GoogleUser,
+      );
+      res.cookie('refreshToken', tokens.refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      });
+      const frontend = process.env.FRONTEND_ORIGIN || 'http://localhost:3000';
+      const redirectUrl = `${frontend}/auth/callback?accessToken=${encodeURIComponent(
+        tokens.accessToken,
+      )}&id=${encodeURIComponent(user.id)}&email=${encodeURIComponent(
+        user.email,
+      )}&role=${encodeURIComponent(user.role)}`;
+      return res.redirect(redirectUrl);
+    } catch (err) {
+      console.log(err?.message);
+      return {
+        success: false,
+        message: 'Unable to log in using google auth.',
+      };
+    }
+  }
+
+  @Get('google')
+  @UseGuards(GoogleGuard)
+  async googleAuthInitiate() {
+    return;
   }
 
   @HttpCode(HttpStatus.OK)
@@ -118,24 +167,11 @@ export class AuthController {
   async reset(
     @Body() body: { userId: string; token: string; newPassword: string },
   ) {
-    await this.authService.resetPassword(body.userId, body.token, body.newPassword);
+    await this.authService.resetPassword(
+      body.userId,
+      body.token,
+      body.newPassword,
+    );
     return { ok: true };
-  }
-
-  // Google OAuth start (frontend typically redirects here)
-  @Get('google')
-  google() {
-    const params = new URLSearchParams({
-      client_id: process.env.GOOGLE_CLIENT_ID as string,
-      redirect_uri: process.env.GOOGLE_CALLBACK_URL as string,
-      response_type: 'code',
-      scope: 'openid email profile',
-      access_type: 'online',
-      include_granted_scopes: 'true',
-      prompt: 'consent',
-    });
-    return {
-      url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
-    };
   }
 }
